@@ -27,70 +27,81 @@ import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.util.EntityUtils;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerHttpActionException;
 
 /**
  * Call to package manager HTTP JSON interface.
  */
-public final class PackageManagerJsonCall implements HttpCall&lt;JSONObject&gt; {
+public final class PackageManagerJsonCall implements HttpCall&lt;JsonNode&gt; {
 
   private final CloseableHttpClient httpClient;
   private final HttpClientContext context;
   private final HttpRequestBase method;
 
-<span class="fc" id="L46">  private static final Logger log = LoggerFactory.getLogger(PackageManagerJsonCall.class);</span>
+<span class="fc" id="L51">  private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();</span>
+
+<span class="fc" id="L53">  private static final Logger log = LoggerFactory.getLogger(PackageManagerJsonCall.class);</span>
 
   /**
    * @param httpClient HTTP client
    * @param context HTTP client context
    * @param method HTTP method
    */
-<span class="fc" id="L53">  public PackageManagerJsonCall(CloseableHttpClient httpClient, HttpClientContext context, HttpRequestBase method) {</span>
-<span class="fc" id="L54">    this.httpClient = httpClient;</span>
-<span class="fc" id="L55">    this.context = context;</span>
-<span class="fc" id="L56">    this.method = method;</span>
-<span class="fc" id="L57">  }</span>
+<span class="fc" id="L60">  public PackageManagerJsonCall(CloseableHttpClient httpClient, HttpClientContext context, HttpRequestBase method) {</span>
+<span class="fc" id="L61">    this.httpClient = httpClient;</span>
+<span class="fc" id="L62">    this.context = context;</span>
+<span class="fc" id="L63">    this.method = method;</span>
+<span class="fc" id="L64">  }</span>
 
   @Override
   @SuppressWarnings(&quot;java:S1141&quot;) // nested try block
-  public JSONObject execute() {
-<span class="fc" id="L62">    log.debug(&quot;Call URL: {}&quot;, method.getURI());</span>
+  public JsonNode execute() {
+<span class="fc" id="L69">    log.debug(&quot;Call URL: {}&quot;, method.getURI());</span>
 
-<span class="fc" id="L64">    try (CloseableHttpResponse response = httpClient.execute(method, context)) {</span>
-<span class="fc" id="L65">      JSONObject jsonResponse = null;</span>
+<span class="fc" id="L71">    try (CloseableHttpResponse response = httpClient.execute(method, context)) {</span>
+<span class="fc" id="L72">      JsonNode jsonResponse = null;</span>
 
-<span class="fc" id="L67">      String responseString = EntityUtils.toString(response.getEntity());</span>
-<span class="fc bfc" id="L68" title="All 2 branches covered.">      if (response.getStatusLine().getStatusCode() == HttpStatus.SC_OK) {</span>
+<span class="fc" id="L74">      String responseString = EntityUtils.toString(response.getEntity());</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">      if (response.getStatusLine().getStatusCode() == HttpStatus.SC_OK) {</span>
 
         // get response JSON
-<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (responseString != null) {</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (responseString != null) {</span>
           try {
-<span class="fc" id="L73">            jsonResponse = new JSONObject(responseString);</span>
+<span class="fc" id="L80">            jsonResponse = JSON_MAPPER.readTree(responseString);</span>
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">            if (jsonResponse != null &amp;&amp; !jsonResponse.isObject()) {</span>
+<span class="fc" id="L82">              throw new JsonMappingException(null, &quot;Expected JSON object, got &quot; + jsonResponse.getNodeType());</span>
+            }
           }
-<span class="fc" id="L75">          catch (JSONException ex) {</span>
-<span class="fc" id="L76">            throw PackageManagerHttpActionException.forJSONException(method.getURI().toString(), responseString, ex);</span>
-<span class="fc" id="L77">          }</span>
+<span class="fc" id="L85">          catch (JsonProcessingException ex) {</span>
+<span class="fc" id="L86">            throw PackageManagerHttpActionException.forJSONException(method.getURI().toString(), responseString, ex);</span>
+<span class="fc" id="L87">          }</span>
         }
-<span class="pc bpc" id="L79" title="1 of 2 branches missed.">        if (jsonResponse == null) {</span>
-<span class="nc" id="L80">          jsonResponse = new JSONObject();</span>
-<span class="nc" id="L81">          jsonResponse.put(&quot;success&quot;, false);</span>
-<span class="nc" id="L82">          jsonResponse.put(&quot;msg&quot;, &quot;Invalid response (null).&quot;);</span>
-        }
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (jsonResponse == null) {</span>
+<span class="nc" id="L90">          ObjectNode emptyResponse = JsonNodeFactory.instance.objectNode();</span>
+<span class="nc" id="L91">          emptyResponse.put(&quot;success&quot;, false);</span>
+<span class="nc" id="L92">          emptyResponse.put(&quot;msg&quot;, &quot;Invalid response (null).&quot;);</span>
+<span class="nc" id="L93">          jsonResponse = emptyResponse;</span>
+<span class="nc" id="L94">        }</span>
 
       }
       else {
-<span class="fc" id="L87">        throw PackageManagerHttpActionException.forHttpError(method.getURI().toString(), response.getStatusLine(), responseString);</span>
+<span class="fc" id="L98">        throw PackageManagerHttpActionException.forHttpError(method.getURI().toString(), response.getStatusLine(), responseString);</span>
       }
 
-<span class="fc" id="L90">      return jsonResponse;</span>
+<span class="fc" id="L101">      return jsonResponse;</span>
     }
-<span class="nc" id="L92">    catch (IOException ex) {</span>
-<span class="nc" id="L93">      throw PackageManagerHttpActionException.forIOException(method.getURI().toString(), ex);</span>
+<span class="nc" id="L103">    catch (IOException ex) {</span>
+<span class="nc" id="L104">      throw PackageManagerHttpActionException.forIOException(method.getURI().toString(), ex);</span>
     }
   }
 

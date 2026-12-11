@@ -27,10 +27,13 @@ import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.util.EntityUtils;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerHttpActionException;
 
@@ -43,7 +46,9 @@ public final class PackageManagerInstallStatusCall implements HttpCall&lt;Packag
   private final HttpClientContext context;
   private final String packageManagerInstallStatusURL;
 
-<span class="fc" id="L46">  private static final Logger log = LoggerFactory.getLogger(PackageManagerInstallStatusCall.class);</span>
+<span class="fc" id="L49">  private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();</span>
+
+<span class="fc" id="L51">  private static final Logger log = LoggerFactory.getLogger(PackageManagerInstallStatusCall.class);</span>
 
   /**
    * @param httpClient HTTP client
@@ -51,48 +56,51 @@ public final class PackageManagerInstallStatusCall implements HttpCall&lt;Packag
    * @param packageManagerInstallStatusURL Bundle status URL
    */
   public PackageManagerInstallStatusCall(CloseableHttpClient httpClient, HttpClientContext context,
-<span class="fc" id="L54">      String packageManagerInstallStatusURL) {</span>
-<span class="fc" id="L55">    this.httpClient = httpClient;</span>
-<span class="fc" id="L56">    this.context = context;</span>
-<span class="fc" id="L57">    this.packageManagerInstallStatusURL = packageManagerInstallStatusURL;</span>
-<span class="fc" id="L58">  }</span>
+<span class="fc" id="L59">      String packageManagerInstallStatusURL) {</span>
+<span class="fc" id="L60">    this.httpClient = httpClient;</span>
+<span class="fc" id="L61">    this.context = context;</span>
+<span class="fc" id="L62">    this.packageManagerInstallStatusURL = packageManagerInstallStatusURL;</span>
+<span class="fc" id="L63">  }</span>
 
   @Override
   public PackageManagerInstallStatus execute() {
-<span class="fc" id="L62">    log.debug(&quot;Call URL: {}&quot;, packageManagerInstallStatusURL);</span>
+<span class="fc" id="L67">    log.debug(&quot;Call URL: {}&quot;, packageManagerInstallStatusURL);</span>
 
-<span class="fc" id="L64">    HttpGet method = new HttpGet(packageManagerInstallStatusURL);</span>
-<span class="fc" id="L65">    try (CloseableHttpResponse response = httpClient.execute(method, context)) {</span>
+<span class="fc" id="L69">    HttpGet method = new HttpGet(packageManagerInstallStatusURL);</span>
+<span class="fc" id="L70">    try (CloseableHttpResponse response = httpClient.execute(method, context)) {</span>
 
-<span class="fc" id="L67">      String responseString = EntityUtils.toString(response.getEntity());</span>
-<span class="pc bpc" id="L68" title="1 of 2 branches missed.">      if (response.getStatusLine().getStatusCode() != HttpStatus.SC_OK) {</span>
-<span class="nc" id="L69">        throw PackageManagerHttpActionException.forHttpError(packageManagerInstallStatusURL, response.getStatusLine(), responseString);</span>
+<span class="fc" id="L72">      String responseString = EntityUtils.toString(response.getEntity());</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">      if (response.getStatusLine().getStatusCode() != HttpStatus.SC_OK) {</span>
+<span class="nc" id="L74">        throw PackageManagerHttpActionException.forHttpError(packageManagerInstallStatusURL, response.getStatusLine(), responseString);</span>
       }
 
-<span class="fc" id="L72">      return toPackageManagerInstallStatus(responseString);</span>
+<span class="fc" id="L77">      return toPackageManagerInstallStatus(responseString);</span>
     }
-<span class="nc" id="L74">    catch (IOException ex) {</span>
-<span class="nc" id="L75">      throw PackageManagerHttpActionException.forIOException(packageManagerInstallStatusURL, ex);</span>
+<span class="nc" id="L79">    catch (IOException ex) {</span>
+<span class="nc" id="L80">      throw PackageManagerHttpActionException.forIOException(packageManagerInstallStatusURL, ex);</span>
     }
   }
 
   private PackageManagerInstallStatus toPackageManagerInstallStatus(String jsonString) {
-<span class="fc" id="L80">    boolean finished = false;</span>
-<span class="fc" id="L81">    int itemCount = 0;</span>
+<span class="fc" id="L85">    boolean finished = false;</span>
+<span class="fc" id="L86">    int itemCount = 0;</span>
 
     try {
-<span class="fc" id="L84">      JSONObject json = new JSONObject(jsonString);</span>
-<span class="fc" id="L85">      JSONObject status = json.optJSONObject(&quot;status&quot;);</span>
-<span class="pc bpc" id="L86" title="1 of 2 branches missed.">      if (status != null) {</span>
-<span class="fc" id="L87">        finished = status.optBoolean(&quot;finished&quot;);</span>
-<span class="fc" id="L88">        itemCount = status.optInt(&quot;itemCount&quot;);</span>
+<span class="fc" id="L89">      JsonNode json = JSON_MAPPER.readTree(jsonString);</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">      if (json == null || !json.isObject()) {</span>
+<span class="fc" id="L91">        throw new JsonMappingException(null, &quot;Expected JSON object.&quot;);</span>
+      }
+<span class="fc" id="L93">      JsonNode status = json.get(&quot;status&quot;);</span>
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">      if (status != null &amp;&amp; status.isObject()) {</span>
+<span class="fc" id="L95">        finished = status.path(&quot;finished&quot;).asBoolean();</span>
+<span class="fc" id="L96">        itemCount = status.path(&quot;itemCount&quot;).asInt();</span>
       }
     }
-<span class="fc" id="L91">    catch (JSONException ex) {</span>
-<span class="fc" id="L92">      throw PackageManagerHttpActionException.forJSONException(packageManagerInstallStatusURL, jsonString, ex);</span>
-<span class="fc" id="L93">    }</span>
+<span class="fc" id="L99">    catch (JsonProcessingException ex) {</span>
+<span class="fc" id="L100">      throw PackageManagerHttpActionException.forJSONException(packageManagerInstallStatusURL, jsonString, ex);</span>
+<span class="fc" id="L101">    }</span>
 
-<span class="fc" id="L95">    return new PackageManagerInstallStatus(finished, itemCount);</span>
+<span class="fc" id="L103">    return new PackageManagerInstallStatus(finished, itemCount);</span>
   }
 
 }

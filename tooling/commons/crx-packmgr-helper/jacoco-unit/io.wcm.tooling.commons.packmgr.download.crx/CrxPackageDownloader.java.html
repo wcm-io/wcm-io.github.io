@@ -27,7 +27,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
-import org.json.JSONObject;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerException;
 import io.wcm.tooling.commons.packmgr.PackageManagerHelper;
@@ -37,39 +38,39 @@ import io.wcm.tooling.commons.packmgr.install.VendorInstallerFactory;
 /**
  * Vendor Downloader for AEM's CRX Package Manager
  */
-<span class="fc" id="L40">public class CrxPackageDownloader implements VendorPackageDownloader {</span>
+<span class="fc" id="L41">public class CrxPackageDownloader implements VendorPackageDownloader {</span>
 
   @Override
   public String uploadPackageDefinition(String packageManagerUrl, File file, PackageManagerHelper pkgmgr) {
-<span class="fc" id="L44">    HttpPost post = new HttpPost(packageManagerUrl + &quot;/.json?cmd=upload&quot;);</span>
-<span class="fc" id="L45">    MultipartEntityBuilder entity = MultipartEntityBuilder.create()</span>
-<span class="fc" id="L46">      .addBinaryBody(&quot;package&quot;, file)</span>
-<span class="fc" id="L47">      .addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
-<span class="fc" id="L48">    post.setEntity(entity.build());</span>
-<span class="fc" id="L49">    JSONObject jsonResponse = pkgmgr.executePackageManagerMethodJson(pkgmgr.getHttpClient(), pkgmgr.getPackageManagerHttpClientContext(), post);</span>
-<span class="fc" id="L50">    boolean success = jsonResponse.optBoolean(&quot;success&quot;, false);</span>
-<span class="fc" id="L51">    String msg = jsonResponse.optString(&quot;msg&quot;, null);</span>
-<span class="fc" id="L52">    String packagePath = jsonResponse.optString(&quot;path&quot;, null);</span>
+<span class="fc" id="L45">    HttpPost post = new HttpPost(packageManagerUrl + &quot;/.json?cmd=upload&quot;);</span>
+<span class="fc" id="L46">    MultipartEntityBuilder entity = MultipartEntityBuilder.create()</span>
+<span class="fc" id="L47">      .addBinaryBody(&quot;package&quot;, file)</span>
+<span class="fc" id="L48">      .addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
+<span class="fc" id="L49">    post.setEntity(entity.build());</span>
+<span class="fc" id="L50">    JsonNode jsonResponse = pkgmgr.executePackageManagerMethodJson(pkgmgr.getHttpClient(), pkgmgr.getPackageManagerHttpClientContext(), post);</span>
+<span class="fc" id="L51">    boolean success = jsonResponse.path(&quot;success&quot;).asBoolean(false);</span>
+<span class="fc" id="L52">    String msg = jsonResponse.path(&quot;msg&quot;).asText(null);</span>
+<span class="fc" id="L53">    String packagePath = jsonResponse.path(&quot;path&quot;).asText(null);</span>
     // package already exists - get path from error message and continue
-<span class="pc bpc" id="L54" title="1 of 6 branches missed.">    if (!success &amp;&amp; Strings.CS.startsWith(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX) &amp;&amp; StringUtils.isEmpty(packagePath)) {</span>
-<span class="fc" id="L55">      packagePath = StringUtils.substringAfter(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX);</span>
-<span class="fc" id="L56">      success = true;</span>
+<span class="pc bpc" id="L55" title="1 of 6 branches missed.">    if (!success &amp;&amp; Strings.CS.startsWith(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX) &amp;&amp; StringUtils.isEmpty(packagePath)) {</span>
+<span class="fc" id="L56">      packagePath = StringUtils.substringAfter(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX);</span>
+<span class="fc" id="L57">      success = true;</span>
     }
-<span class="fc bfc" id="L58" title="All 2 branches covered.">    if (!success) {</span>
-<span class="fc" id="L59">      throw new PackageManagerException(&quot;Package path detection failed: &quot; + msg);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">    if (!success) {</span>
+<span class="fc" id="L60">      throw new PackageManagerException(&quot;Package path detection failed: &quot; + msg);</span>
     }
 
-<span class="fc" id="L62">    return packagePath;</span>
+<span class="fc" id="L63">    return packagePath;</span>
   }
 
   @Override
   public HttpPost createRebuildMethod(String packagePath, String packageManagerUrl) {
-<span class="fc" id="L67">    return new HttpPost(packageManagerUrl + &quot;/console.html&quot; + packagePath + &quot;?cmd=build&quot;);</span>
+<span class="fc" id="L68">    return new HttpPost(packageManagerUrl + &quot;/console.html&quot; + packagePath + &quot;?cmd=build&quot;);</span>
   }
 
   @Override
   public String createDownloadZipBaseUrl(String packageManagerUrl) {
-<span class="fc" id="L72">    return VendorInstallerFactory.getBaseUrl(packageManagerUrl);</span>
+<span class="fc" id="L73">    return VendorInstallerFactory.getBaseUrl(packageManagerUrl);</span>
   }
 
 }

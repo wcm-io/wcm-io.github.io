@@ -35,9 +35,10 @@ import org.apache.http.entity.mime.MultipartEntityBuilder;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.jackrabbit.vault.packaging.DependencyHandling;
 import org.apache.jackrabbit.vault.packaging.PackageProperties;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerException;
 import io.wcm.tooling.commons.packmgr.PackageManagerHelper;
@@ -55,14 +56,14 @@ public class CrxPackageInstaller implements VendorPackageInstaller {
 
   private final String url;
 
-<span class="fc" id="L58">  private static final Logger log = LoggerFactory.getLogger(CrxPackageInstaller.class);</span>
+<span class="fc" id="L59">  private static final Logger log = LoggerFactory.getLogger(CrxPackageInstaller.class);</span>
 
   /**
    * @param url URL
    */
-<span class="fc" id="L63">  public CrxPackageInstaller(String url) {</span>
-<span class="fc" id="L64">    this.url = url;</span>
-<span class="fc" id="L65">  }</span>
+<span class="fc" id="L64">  public CrxPackageInstaller(String url) {</span>
+<span class="fc" id="L65">    this.url = url;</span>
+<span class="fc" id="L66">  }</span>
 
   @Override
   @SuppressWarnings(&quot;java:S3776&quot;) // complexity
@@ -70,155 +71,155 @@ public class CrxPackageInstaller implements VendorPackageInstaller {
       CloseableHttpClient httpClient, HttpClientContext packageManagerHttpClientContext, HttpClientContext consoleHttpClientContext,
       PackageManagerProperties props) throws IOException, PackageManagerException {
 
-<span class="fc" id="L73">    boolean force = packageFile.isForce();</span>
+<span class="fc" id="L74">    boolean force = packageFile.isForce();</span>
 
-<span class="fc bfc" id="L75" title="All 2 branches covered.">    if (force) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">    if (force) {</span>
       // in force mode, just check that package manager is available and then start uploading
-<span class="fc" id="L77">      ensurePackageManagerAvailability(pkgmgr, httpClient, packageManagerHttpClientContext);</span>
+<span class="fc" id="L78">      ensurePackageManagerAvailability(pkgmgr, httpClient, packageManagerHttpClientContext);</span>
     }
     else {
       // otherwise check if package is already installed first, and skip further processing if it is
       // this implicitly also checks the availability of the package manager
-<span class="fc" id="L82">      PackageInstalledStatus status = getPackageInstalledStatus(packageFile, pkgmgr, httpClient, packageManagerHttpClientContext);</span>
-<span class="pc bpc" id="L83" title="2 of 5 branches missed.">      switch (status) {</span>
+<span class="fc" id="L83">      PackageInstalledStatus status = getPackageInstalledStatus(packageFile, pkgmgr, httpClient, packageManagerHttpClientContext);</span>
+<span class="pc bpc" id="L84" title="2 of 5 branches missed.">      switch (status) {</span>
         case NOT_FOUND:
-<span class="fc" id="L85">          log.debug(&quot;Package is not found in package list: proceed with install.&quot;);</span>
-<span class="fc" id="L86">          break;</span>
+<span class="fc" id="L86">          log.debug(&quot;Package is not found in package list: proceed with install.&quot;);</span>
+<span class="fc" id="L87">          break;</span>
         case INSTALLED:
-<span class="fc" id="L88">          log.info(&quot;Package skipped because it was already uploaded.&quot;);</span>
-<span class="fc" id="L89">          return;</span>
+<span class="fc" id="L89">          log.info(&quot;Package skipped because it was already uploaded.&quot;);</span>
+<span class="fc" id="L90">          return;</span>
         case UPLOADED:
-<span class="fc" id="L91">          log.info(&quot;Package was already uploaded but not installed: proceed with install and switch to force mode.&quot;);</span>
-<span class="fc" id="L92">          force = true;</span>
-<span class="fc" id="L93">          break;</span>
+<span class="fc" id="L92">          log.info(&quot;Package was already uploaded but not installed: proceed with install and switch to force mode.&quot;);</span>
+<span class="fc" id="L93">          force = true;</span>
+<span class="fc" id="L94">          break;</span>
         case INSTALLED_OTHER_VERSION:
-<span class="nc" id="L95">          log.info(&quot;Package was already uploaded, but another version was installed more recently: proceed with install and switch to force mode.&quot;);</span>
-<span class="nc" id="L96">          force = true;</span>
-<span class="nc" id="L97">          break;</span>
+<span class="nc" id="L96">          log.info(&quot;Package was already uploaded, but another version was installed more recently: proceed with install and switch to force mode.&quot;);</span>
+<span class="nc" id="L97">          force = true;</span>
+<span class="nc" id="L98">          break;</span>
         default:
-<span class="nc" id="L99">          throw new PackageManagerException(&quot;Unexpected status: &quot; + status);</span>
+<span class="nc" id="L100">          throw new PackageManagerException(&quot;Unexpected status: &quot; + status);</span>
       }
     }
 
     // prepare post method
-<span class="fc" id="L104">    HttpPost post = new HttpPost(url + &quot;/.json?cmd=upload&quot;);</span>
-<span class="fc" id="L105">    HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
-<span class="fc" id="L106">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
-<span class="fc" id="L107">      .addBinaryBody(&quot;package&quot;, packageFile.getFile());</span>
-<span class="fc bfc" id="L108" title="All 2 branches covered.">    if (force) {</span>
-<span class="fc" id="L109">      entityBuilder.addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
+<span class="fc" id="L105">    HttpPost post = new HttpPost(url + &quot;/.json?cmd=upload&quot;);</span>
+<span class="fc" id="L106">    HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
+<span class="fc" id="L107">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
+<span class="fc" id="L108">      .addBinaryBody(&quot;package&quot;, packageFile.getFile());</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">    if (force) {</span>
+<span class="fc" id="L110">      entityBuilder.addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
     }
-<span class="fc" id="L111">    post.setEntity(entityBuilder.build());</span>
+<span class="fc" id="L112">    post.setEntity(entityBuilder.build());</span>
 
     // execute post
-<span class="fc" id="L114">    JSONObject jsonResponse = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
-<span class="fc" id="L115">    boolean success = jsonResponse.optBoolean(&quot;success&quot;, false);</span>
-<span class="fc" id="L116">    String msg = jsonResponse.optString(&quot;msg&quot;, null);</span>
-<span class="fc" id="L117">    String path = jsonResponse.optString(&quot;path&quot;, null);</span>
-<span class="fc bfc" id="L118" title="All 2 branches covered.">    if (success) {</span>
-<span class="fc bfc" id="L119" title="All 2 branches covered.">      if (packageFile.isInstall()) {</span>
-<span class="fc" id="L120">        log.info(&quot;Package uploaded to {}, now installing...&quot;, path);</span>
+<span class="fc" id="L115">    JsonNode jsonResponse = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
+<span class="fc" id="L116">    boolean success = jsonResponse.path(&quot;success&quot;).asBoolean(false);</span>
+<span class="fc" id="L117">    String msg = jsonResponse.path(&quot;msg&quot;).asText(null);</span>
+<span class="fc" id="L118">    String path = jsonResponse.path(&quot;path&quot;).asText(null);</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">    if (success) {</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">      if (packageFile.isInstall()) {</span>
+<span class="fc" id="L121">        log.info(&quot;Package uploaded to {}, now installing...&quot;, path);</span>
 
         try {
-<span class="fc" id="L123">          post = new HttpPost(buildInstallUrl(path, packageFile));</span>
-<span class="fc" id="L124">          HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
+<span class="fc" id="L124">          post = new HttpPost(buildInstallUrl(path, packageFile));</span>
+<span class="fc" id="L125">          HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
         }
-<span class="nc" id="L126">        catch (URISyntaxException ex) {</span>
-<span class="nc" id="L127">          throw new PackageManagerException(&quot;Invalid path: &quot; + path, ex);</span>
-<span class="fc" id="L128">        }</span>
+<span class="nc" id="L127">        catch (URISyntaxException ex) {</span>
+<span class="nc" id="L128">          throw new PackageManagerException(&quot;Invalid path: &quot; + path, ex);</span>
+<span class="fc" id="L129">        }</span>
 
         // execute post
-<span class="fc" id="L131">        pkgmgr.executePackageManagerMethodHtmlOutputResponse(httpClient, packageManagerHttpClientContext, post);</span>
+<span class="fc" id="L132">        pkgmgr.executePackageManagerMethodHtmlOutputResponse(httpClient, packageManagerHttpClientContext, post);</span>
 
         // delay further processing after install (if activated)
-<span class="fc" id="L134">        delay(packageFile.getDelayAfterInstallSec());</span>
+<span class="fc" id="L135">        delay(packageFile.getDelayAfterInstallSec());</span>
 
         // after install: if bundles are still stopping/starting, wait for completion
-<span class="fc" id="L137">        pkgmgr.waitForBundlesActivation(httpClient, consoleHttpClientContext);</span>
+<span class="fc" id="L138">        pkgmgr.waitForBundlesActivation(httpClient, consoleHttpClientContext);</span>
         // after install: if packages are still installing, wait for completion
-<span class="fc" id="L139">        pkgmgr.waitForPackageManagerInstallStatusFinished(httpClient, packageManagerHttpClientContext);</span>
+<span class="fc" id="L140">        pkgmgr.waitForPackageManagerInstallStatusFinished(httpClient, packageManagerHttpClientContext);</span>
         // after install: validate system ready status
-<span class="fc" id="L141">        pkgmgr.waitForSystemReady(httpClient, consoleHttpClientContext);</span>
+<span class="fc" id="L142">        pkgmgr.waitForSystemReady(httpClient, consoleHttpClientContext);</span>
       }
       else {
-<span class="fc" id="L144">        log.info(&quot;Package uploaded successfully to {} (without installing).&quot;, path);</span>
+<span class="fc" id="L145">        log.info(&quot;Package uploaded successfully to {} (without installing).&quot;, path);</span>
       }
     }
-<span class="pc bpc" id="L147" title="1 of 4 branches missed.">    else if (Strings.CS.startsWith(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX) &amp;&amp; !force) {</span>
-<span class="fc" id="L148">      log.info(&quot;Package skipped because it was already uploaded.&quot;);</span>
+<span class="pc bpc" id="L148" title="1 of 4 branches missed.">    else if (Strings.CS.startsWith(msg, CRX_PACKAGE_EXISTS_ERROR_MESSAGE_PREFIX) &amp;&amp; !force) {</span>
+<span class="fc" id="L149">      log.info(&quot;Package skipped because it was already uploaded.&quot;);</span>
     }
     else {
-<span class="fc" id="L151">      throw new PackageManagerException(&quot;Package upload failed: &quot; + msg);</span>
+<span class="fc" id="L152">      throw new PackageManagerException(&quot;Package upload failed: &quot; + msg);</span>
     }
 
     // replicate content package
-<span class="fc bfc" id="L155" title="All 4 branches covered.">    if (success &amp;&amp; replicate) {</span>
-<span class="fc" id="L156">      log.info(&quot;Replicate package {}...&quot;, path);</span>
+<span class="fc bfc" id="L156" title="All 4 branches covered.">    if (success &amp;&amp; replicate) {</span>
+<span class="fc" id="L157">      log.info(&quot;Replicate package {}...&quot;, path);</span>
 
       try {
-<span class="fc" id="L159">        post = new HttpPost(url + &quot;/console.html&quot; + new URIBuilder().setPath(path).build().getRawPath() + &quot;?cmd=replicate&quot;);</span>
-<span class="fc" id="L160">        HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
+<span class="fc" id="L160">        post = new HttpPost(url + &quot;/console.html&quot; + new URIBuilder().setPath(path).build().getRawPath() + &quot;?cmd=replicate&quot;);</span>
+<span class="fc" id="L161">        HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
       }
-<span class="nc" id="L162">      catch (URISyntaxException ex) {</span>
-<span class="nc" id="L163">        throw new PackageManagerException(&quot;Invalid path: &quot; + path, ex);</span>
-<span class="fc" id="L164">      }</span>
+<span class="nc" id="L163">      catch (URISyntaxException ex) {</span>
+<span class="nc" id="L164">        throw new PackageManagerException(&quot;Invalid path: &quot; + path, ex);</span>
+<span class="fc" id="L165">      }</span>
 
       // execute post
-<span class="fc" id="L167">      pkgmgr.executePackageManagerMethodHtmlOutputResponse(httpClient, packageManagerHttpClientContext, post);</span>
+<span class="fc" id="L168">      pkgmgr.executePackageManagerMethodHtmlOutputResponse(httpClient, packageManagerHttpClientContext, post);</span>
     }
-<span class="fc" id="L169">  }</span>
+<span class="fc" id="L170">  }</span>
 
   String buildInstallUrl(String path, PackageFile packageFile) throws URISyntaxException {
-<span class="fc" id="L172">    StringBuilder installUrl = new StringBuilder()</span>
-<span class="fc" id="L173">      .append(url)</span>
-<span class="fc" id="L174">      .append(&quot;/console.html&quot;)</span>
-<span class="fc" id="L175">      .append(new URIBuilder().setPath(path).build().getRawPath())</span>
-<span class="fc" id="L176">      .append(&quot;?cmd=install&quot;);</span>
-<span class="fc bfc" id="L177" title="All 2 branches covered.">    if (packageFile.isRecursive()) {</span>
-<span class="fc" id="L178">      installUrl.append(&quot;&amp;recursive=true&quot;);</span>
+<span class="fc" id="L173">    StringBuilder installUrl = new StringBuilder()</span>
+<span class="fc" id="L174">      .append(url)</span>
+<span class="fc" id="L175">      .append(&quot;/console.html&quot;)</span>
+<span class="fc" id="L176">      .append(new URIBuilder().setPath(path).build().getRawPath())</span>
+<span class="fc" id="L177">      .append(&quot;?cmd=install&quot;);</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">    if (packageFile.isRecursive()) {</span>
+<span class="fc" id="L179">      installUrl.append(&quot;&amp;recursive=true&quot;);</span>
     }
-<span class="fc" id="L180">    DependencyHandling dependencyHandling = packageFile.getDependencyHandling();</span>
-<span class="fc bfc" id="L181" title="All 2 branches covered.">    if (dependencyHandling != null) {</span>
+<span class="fc" id="L181">    DependencyHandling dependencyHandling = packageFile.getDependencyHandling();</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">    if (dependencyHandling != null) {</span>
       // AEM package manager UI also sends the value in lower case
-<span class="fc" id="L183">      installUrl.append(&quot;&amp;dependencyHandling=&quot;).append(dependencyHandling.name().toLowerCase(Locale.ROOT));</span>
+<span class="fc" id="L184">      installUrl.append(&quot;&amp;dependencyHandling=&quot;).append(dependencyHandling.name().toLowerCase(Locale.ROOT));</span>
     }
-<span class="fc" id="L185">    return installUrl.toString();</span>
+<span class="fc" id="L186">    return installUrl.toString();</span>
   }
 
   @SuppressWarnings(&quot;PMD.GuardLogStatement&quot;)
   private void delay(int seconds) {
-<span class="pc bpc" id="L190" title="1 of 2 branches missed.">    if (seconds &gt; 0) {</span>
-<span class="nc" id="L191">      log.info(&quot;Wait {} seconds after package install...&quot;, seconds);</span>
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">    if (seconds &gt; 0) {</span>
+<span class="nc" id="L192">      log.info(&quot;Wait {} seconds after package install...&quot;, seconds);</span>
       try {
-<span class="nc" id="L193">        Thread.sleep(seconds * 1000L);</span>
+<span class="nc" id="L194">        Thread.sleep(seconds * 1000L);</span>
       }
-<span class="nc" id="L195">      catch (InterruptedException ex) {</span>
-<span class="nc" id="L196">        Thread.currentThread().interrupt();</span>
-<span class="nc" id="L197">      }</span>
+<span class="nc" id="L196">      catch (InterruptedException ex) {</span>
+<span class="nc" id="L197">        Thread.currentThread().interrupt();</span>
+<span class="nc" id="L198">      }</span>
     }
-<span class="fc" id="L199">  }</span>
+<span class="fc" id="L200">  }</span>
 
   private void ensurePackageManagerAvailability(PackageManagerHelper pkgmgr, CloseableHttpClient httpClient, HttpClientContext context) {
     // do a help GET call before upload to ensure package manager is running
-<span class="fc" id="L203">    HttpGet get = new HttpGet(url + &quot;.jsp?cmd=help&quot;);</span>
-<span class="fc" id="L204">    pkgmgr.executePackageManagerMethodStatus(httpClient, context, get);</span>
-<span class="fc" id="L205">  }</span>
+<span class="fc" id="L204">    HttpGet get = new HttpGet(url + &quot;.jsp?cmd=help&quot;);</span>
+<span class="fc" id="L205">    pkgmgr.executePackageManagerMethodStatus(httpClient, context, get);</span>
+<span class="fc" id="L206">  }</span>
 
   private PackageInstalledStatus getPackageInstalledStatus(PackageFile packageFile, PackageManagerHelper pkgmgr,
       CloseableHttpClient httpClient, HttpClientContext context) throws IOException {
     // list packages in AEM instances and check for exact match
-<span class="fc" id="L210">    String baseUrl = VendorInstallerFactory.getBaseUrl(url);</span>
-<span class="fc" id="L211">    String packageListUrl = baseUrl + PackageInstalledChecker.PACKMGR_LIST_URL;</span>
-<span class="fc" id="L212">    HttpGet get = new HttpGet(packageListUrl);</span>
-<span class="fc" id="L213">    JSONObject result = pkgmgr.executePackageManagerMethodJson(httpClient, context, get);</span>
+<span class="fc" id="L211">    String baseUrl = VendorInstallerFactory.getBaseUrl(url);</span>
+<span class="fc" id="L212">    String packageListUrl = baseUrl + PackageInstalledChecker.PACKMGR_LIST_URL;</span>
+<span class="fc" id="L213">    HttpGet get = new HttpGet(packageListUrl);</span>
+<span class="fc" id="L214">    JsonNode result = pkgmgr.executePackageManagerMethodJson(httpClient, context, get);</span>
 
-<span class="fc" id="L215">    Map&lt;String, Object&gt; props = ContentPackageProperties.get(packageFile.getFile());</span>
-<span class="fc" id="L216">    String group = (String)props.get(PackageProperties.NAME_GROUP);</span>
-<span class="fc" id="L217">    String name = (String)props.get(PackageProperties.NAME_NAME);</span>
-<span class="fc" id="L218">    String version = (String)props.get(PackageProperties.NAME_VERSION);</span>
+<span class="fc" id="L216">    Map&lt;String, Object&gt; props = ContentPackageProperties.get(packageFile.getFile());</span>
+<span class="fc" id="L217">    String group = (String)props.get(PackageProperties.NAME_GROUP);</span>
+<span class="fc" id="L218">    String name = (String)props.get(PackageProperties.NAME_NAME);</span>
+<span class="fc" id="L219">    String version = (String)props.get(PackageProperties.NAME_VERSION);</span>
 
-<span class="fc" id="L220">    PackageInstalledChecker checker = new PackageInstalledChecker(result);</span>
-<span class="fc" id="L221">    return checker.getStatus(group, name, version);</span>
+<span class="fc" id="L221">    PackageInstalledChecker checker = new PackageInstalledChecker(result);</span>
+<span class="fc" id="L222">    return checker.getStatus(group, name, version);</span>
   }
 
 }

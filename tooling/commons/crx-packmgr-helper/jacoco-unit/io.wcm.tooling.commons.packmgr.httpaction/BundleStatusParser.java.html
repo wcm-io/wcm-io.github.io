@@ -26,99 +26,112 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.json.JSONArray;
-import org.json.JSONObject;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 
 /**
  * Parses bundle status JSON response.
  */
 final class BundleStatusParser {
 
+<span class="fc" id="L40">  private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();</span>
+
   private final List&lt;Pattern&gt; bundleStatusWhitelistBundleNames;
 
-<span class="fc" id="L39">  BundleStatusParser(List&lt;Pattern&gt; bundleStatusWhitelistBundleNames) {</span>
-<span class="fc" id="L40">    this.bundleStatusWhitelistBundleNames = bundleStatusWhitelistBundleNames;</span>
-<span class="fc" id="L41">  }</span>
+<span class="fc" id="L44">  BundleStatusParser(List&lt;Pattern&gt; bundleStatusWhitelistBundleNames) {</span>
+<span class="fc" id="L45">    this.bundleStatusWhitelistBundleNames = bundleStatusWhitelistBundleNames;</span>
+<span class="fc" id="L46">  }</span>
 
   @SuppressWarnings(&quot;java:S3776&quot;) // complexity
-  BundleStatus parse(String jsonString) {
-<span class="fc" id="L45">    JSONObject json = new JSONObject(jsonString);</span>
-
-<span class="fc" id="L47">    String statusLine = json.getString(&quot;status&quot;);</span>
-
-    // get bundle stats
-<span class="fc" id="L50">    int total = 0;</span>
-<span class="fc" id="L51">    int active = 0;</span>
-<span class="fc" id="L52">    int activeFragment = 0;</span>
-<span class="fc" id="L53">    int resolved = 0;</span>
-<span class="fc" id="L54">    int installed = 0;</span>
-<span class="fc" id="L55">    int ignored = 0;</span>
-
-    // get list of all bundle names
-<span class="fc" id="L58">    Set&lt;String&gt; bundleSymbolicNames = new HashSet&lt;&gt;();</span>
-<span class="fc" id="L59">    JSONArray data = json.getJSONArray(&quot;data&quot;);</span>
-<span class="fc bfc" id="L60" title="All 2 branches covered.">    for (int i = 0; i &lt; data.length(); i++) {</span>
-<span class="fc" id="L61">      JSONObject item = data.getJSONObject(i);</span>
-
-<span class="fc" id="L63">      String symbolicName = item.optString(&quot;symbolicName&quot;);</span>
-<span class="fc" id="L64">      String state = item.optString(&quot;state&quot;);</span>
-<span class="fc" id="L65">      boolean fragment = item.optBoolean(&quot;fragment&quot;);</span>
-<span class="fc" id="L66">      boolean whitelisted = isWhitelisted(symbolicName);</span>
-
-<span class="fc" id="L68">      total++;</span>
-<span class="fc bfc" id="L69" title="All 2 branches covered.">      if (fragment) {</span>
-<span class="fc" id="L70">        activeFragment++;</span>
-      }
-<span class="fc bfc" id="L72" title="All 2 branches covered.">      else if (isActive(state)) {</span>
-<span class="fc" id="L73">        active++;</span>
-      }
-<span class="pc bpc" id="L75" title="1 of 2 branches missed.">      else if (isResolved(state)) {</span>
-<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (whitelisted) {</span>
-<span class="fc" id="L77">          ignored++;</span>
-        }
-        else {
-<span class="fc" id="L80">          resolved++;</span>
-        }
-      }
-<span class="nc bnc" id="L83" title="All 2 branches missed.">      else if (isInstalled(state)) {</span>
-<span class="nc bnc" id="L84" title="All 2 branches missed.">        if (whitelisted) {</span>
-<span class="nc" id="L85">          ignored++;</span>
-        }
-        else {
-<span class="nc" id="L88">          installed++;</span>
-        }
-      }
-
-<span class="pc bpc" id="L92" title="1 of 4 branches missed.">      if (StringUtils.isNotBlank(symbolicName) &amp;&amp; !whitelisted) {</span>
-<span class="fc" id="L93">        bundleSymbolicNames.add(symbolicName);</span>
-      }
+  BundleStatus parse(String jsonString) throws JsonProcessingException {
+<span class="fc" id="L50">    JsonNode json = JSON_MAPPER.readTree(jsonString);</span>
+<span class="pc bpc" id="L51" title="2 of 4 branches missed.">    if (json == null || !json.isObject()) {</span>
+<span class="nc" id="L52">      throw new JsonMappingException(null, &quot;Expected JSON object.&quot;);</span>
     }
 
-<span class="fc" id="L97">    return new BundleStatus(</span>
+<span class="fc" id="L55">    JsonNode statusNode = json.get(&quot;status&quot;);</span>
+<span class="pc bpc" id="L56" title="2 of 4 branches missed.">    if (statusNode == null || !statusNode.isTextual()) {</span>
+<span class="nc" id="L57">      throw new JsonMappingException(null, &quot;JSON response does not contain 'status' string.&quot;);</span>
+    }
+<span class="fc" id="L59">    String statusLine = statusNode.asText();</span>
+
+    // get bundle stats
+<span class="fc" id="L62">    int total = 0;</span>
+<span class="fc" id="L63">    int active = 0;</span>
+<span class="fc" id="L64">    int activeFragment = 0;</span>
+<span class="fc" id="L65">    int resolved = 0;</span>
+<span class="fc" id="L66">    int installed = 0;</span>
+<span class="fc" id="L67">    int ignored = 0;</span>
+
+    // get list of all bundle names
+<span class="fc" id="L70">    Set&lt;String&gt; bundleSymbolicNames = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L71">    JsonNode data = json.get(&quot;data&quot;);</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">    if (data == null || !data.isArray()) {</span>
+<span class="fc" id="L73">      throw new JsonMappingException(null, &quot;JSON response does not contain 'data' array.&quot;);</span>
+    }
+<span class="fc bfc" id="L75" title="All 2 branches covered.">    for (JsonNode item : data) {</span>
+<span class="fc" id="L76">      String symbolicName = item.path(&quot;symbolicName&quot;).asText(&quot;&quot;);</span>
+<span class="fc" id="L77">      String state = item.path(&quot;state&quot;).asText(&quot;&quot;);</span>
+<span class="fc" id="L78">      boolean fragment = item.path(&quot;fragment&quot;).asBoolean();</span>
+<span class="fc" id="L79">      boolean whitelisted = isWhitelisted(symbolicName);</span>
+
+<span class="fc" id="L81">      total++;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">      if (fragment) {</span>
+<span class="fc" id="L83">        activeFragment++;</span>
+      }
+<span class="fc bfc" id="L85" title="All 2 branches covered.">      else if (isActive(state)) {</span>
+<span class="fc" id="L86">        active++;</span>
+      }
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">      else if (isResolved(state)) {</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (whitelisted) {</span>
+<span class="fc" id="L90">          ignored++;</span>
+        }
+        else {
+<span class="fc" id="L93">          resolved++;</span>
+        }
+      }
+<span class="nc bnc" id="L96" title="All 2 branches missed.">      else if (isInstalled(state)) {</span>
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        if (whitelisted) {</span>
+<span class="nc" id="L98">          ignored++;</span>
+        }
+        else {
+<span class="nc" id="L101">          installed++;</span>
+        }
+      }
+
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">      if (StringUtils.isNotBlank(symbolicName) &amp;&amp; !whitelisted) {</span>
+<span class="fc" id="L106">        bundleSymbolicNames.add(symbolicName);</span>
+      }
+<span class="fc" id="L108">    }</span>
+
+<span class="fc" id="L110">    return new BundleStatus(</span>
         statusLine,
         total, active, activeFragment, resolved, installed, ignored,
         bundleSymbolicNames);
   }
 
   private boolean isActive(String actual) {
-<span class="fc" id="L104">    return Strings.CI.equals(actual, &quot;Active&quot;);</span>
+<span class="fc" id="L117">    return Strings.CI.equals(actual, &quot;Active&quot;);</span>
   }
 
   private boolean isResolved(String actual) {
-<span class="fc" id="L108">    return Strings.CI.equals(actual, &quot;Resolved&quot;);</span>
+<span class="fc" id="L121">    return Strings.CI.equals(actual, &quot;Resolved&quot;);</span>
   }
 
   private boolean isInstalled(String actual) {
-<span class="nc" id="L112">    return Strings.CI.equals(actual, &quot;Installed&quot;);</span>
+<span class="nc" id="L125">    return Strings.CI.equals(actual, &quot;Installed&quot;);</span>
   }
 
   private boolean isWhitelisted(String symbolicName) {
-<span class="fc bfc" id="L116" title="All 2 branches covered.">    for (Pattern pattern : bundleStatusWhitelistBundleNames) {</span>
-<span class="fc bfc" id="L117" title="All 2 branches covered.">      if (pattern.matcher(symbolicName).matches()) {</span>
-<span class="fc" id="L118">        return true;</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">    for (Pattern pattern : bundleStatusWhitelistBundleNames) {</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">      if (pattern.matcher(symbolicName).matches()) {</span>
+<span class="fc" id="L131">        return true;</span>
       }
-<span class="fc" id="L120">    }</span>
-<span class="fc" id="L121">    return false;</span>
+<span class="fc" id="L133">    }</span>
+<span class="fc" id="L134">    return false;</span>
   }
 
 }

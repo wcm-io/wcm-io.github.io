@@ -25,9 +25,10 @@ import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerException;
 import io.wcm.tooling.commons.packmgr.PackageManagerHelper;
@@ -43,14 +44,14 @@ public class ComposumPackageInstaller implements VendorPackageInstaller {
 
   private final String url;
 
-<span class="fc" id="L46">  private static final Logger log = LoggerFactory.getLogger(ComposumPackageInstaller.class);</span>
+<span class="fc" id="L47">  private static final Logger log = LoggerFactory.getLogger(ComposumPackageInstaller.class);</span>
 
   /**
    * @param url URL
    */
-<span class="fc" id="L51">  public ComposumPackageInstaller(String url) {</span>
-<span class="fc" id="L52">    this.url = url;</span>
-<span class="fc" id="L53">  }</span>
+<span class="fc" id="L52">  public ComposumPackageInstaller(String url) {</span>
+<span class="fc" id="L53">    this.url = url;</span>
+<span class="fc" id="L54">  }</span>
 
   @Override
   @SuppressWarnings(&quot;java:S125&quot;) // accept commented out code here
@@ -58,51 +59,51 @@ public class ComposumPackageInstaller implements VendorPackageInstaller {
       CloseableHttpClient httpClient, HttpClientContext packageManagerHttpClientContext, HttpClientContext consoleHttpClientContext,
       PackageManagerProperties props) throws IOException, PackageManagerException {
 
-<span class="fc bfc" id="L61" title="All 2 branches covered.">    if (replicate) {</span>
-<span class="fc" id="L62">      throw new IllegalArgumentException(&quot;Replicating packages not supported for Composum package installer.&quot;);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">    if (replicate) {</span>
+<span class="fc" id="L63">      throw new IllegalArgumentException(&quot;Replicating packages not supported for Composum package installer.&quot;);</span>
     }
 
     // prepare post method
-<span class="fc" id="L66">    int index = url.indexOf(&quot;/bin/cpm/&quot;);</span>
-<span class="fc" id="L67">    String baseUrl = url.substring(0, index) + &quot;/bin/cpm/package.&quot;;</span>
-<span class="fc" id="L68">    String uploadUrl = baseUrl + &quot;upload.json&quot;;</span>
-<span class="fc" id="L69">    HttpPost post = new HttpPost(uploadUrl);</span>
-<span class="fc" id="L70">    HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
-<span class="fc" id="L71">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
-<span class="fc" id="L72">      .addBinaryBody(&quot;file&quot;, packageFile.getFile());</span>
-<span class="pc bpc" id="L73" title="1 of 2 branches missed.">    if (packageFile.isForce()) {</span>
-<span class="nc" id="L74">      entityBuilder.addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
+<span class="fc" id="L67">    int index = url.indexOf(&quot;/bin/cpm/&quot;);</span>
+<span class="fc" id="L68">    String baseUrl = url.substring(0, index) + &quot;/bin/cpm/package.&quot;;</span>
+<span class="fc" id="L69">    String uploadUrl = baseUrl + &quot;upload.json&quot;;</span>
+<span class="fc" id="L70">    HttpPost post = new HttpPost(uploadUrl);</span>
+<span class="fc" id="L71">    HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
+<span class="fc" id="L72">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
+<span class="fc" id="L73">      .addBinaryBody(&quot;file&quot;, packageFile.getFile());</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">    if (packageFile.isForce()) {</span>
+<span class="nc" id="L75">      entityBuilder.addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
     }
-<span class="fc" id="L76">    post.setEntity(entityBuilder.build());</span>
+<span class="fc" id="L77">    post.setEntity(entityBuilder.build());</span>
 
     // execute post
-<span class="fc" id="L79">    JSONObject jsonResponse = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
-<span class="fc" id="L80">    String status = jsonResponse.optString(&quot;status&quot;, &quot;not-found&quot;);</span>
-<span class="fc" id="L81">    boolean success = &quot;successful&quot;.equals(status);</span>
-<span class="fc" id="L82">    String path = jsonResponse.optString(&quot;path&quot;, null);</span>
-<span class="fc bfc" id="L83" title="All 2 branches covered.">    if (success) {</span>
-<span class="fc bfc" id="L84" title="All 2 branches covered.">      if (packageFile.isInstall()) {</span>
-<span class="fc" id="L85">        log.info(&quot;Package uploaded, now installing...&quot;);</span>
+<span class="fc" id="L80">    JsonNode jsonResponse = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
+<span class="fc" id="L81">    String status = jsonResponse.path(&quot;status&quot;).asText(&quot;not-found&quot;);</span>
+<span class="fc" id="L82">    boolean success = &quot;successful&quot;.equals(status);</span>
+<span class="fc" id="L83">    String path = jsonResponse.path(&quot;path&quot;).asText(null);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">    if (success) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">      if (packageFile.isInstall()) {</span>
+<span class="fc" id="L86">        log.info(&quot;Package uploaded, now installing...&quot;);</span>
 
-<span class="fc" id="L87">        String installUrl = baseUrl + &quot;install.json&quot; + path;</span>
-<span class="fc" id="L88">        post = new HttpPost(installUrl);</span>
-<span class="fc" id="L89">        HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
+<span class="fc" id="L88">        String installUrl = baseUrl + &quot;install.json&quot; + path;</span>
+<span class="fc" id="L89">        post = new HttpPost(installUrl);</span>
+<span class="fc" id="L90">        HttpClientUtil.applyRequestConfig(post, packageFile, props);</span>
 
         // execute post
-<span class="fc" id="L92">        JSONObject jsonResponseInstallation = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
-<span class="fc" id="L93">        String installationStatus = jsonResponseInstallation.optString(&quot;status&quot;, &quot;not-found&quot;);</span>
-<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (!&quot;done&quot;.equals(installationStatus)) {</span>
-<span class="fc" id="L95">          throw new PackageManagerException(&quot;Package installation failed: &quot; + status);</span>
+<span class="fc" id="L93">        JsonNode jsonResponseInstallation = pkgmgr.executePackageManagerMethodJson(httpClient, packageManagerHttpClientContext, post);</span>
+<span class="fc" id="L94">        String installationStatus = jsonResponseInstallation.path(&quot;status&quot;).asText(&quot;not-found&quot;);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (!&quot;done&quot;.equals(installationStatus)) {</span>
+<span class="fc" id="L96">          throw new PackageManagerException(&quot;Package installation failed: &quot; + status);</span>
         }
 
         // delay further processing after install (if activated)
-<span class="fc" id="L99">        delay(packageFile.getDelayAfterInstallSec());</span>
+<span class="fc" id="L100">        delay(packageFile.getDelayAfterInstallSec());</span>
 
         // after install: if bundles are still stopping/starting, wait for completion
-<span class="fc" id="L102">        pkgmgr.waitForBundlesActivation(httpClient, consoleHttpClientContext);</span>
-<span class="fc" id="L103">      }</span>
+<span class="fc" id="L103">        pkgmgr.waitForBundlesActivation(httpClient, consoleHttpClientContext);</span>
+<span class="fc" id="L104">      }</span>
       else {
-<span class="fc" id="L105">        log.info(&quot;Package uploaded successfully (without installing).&quot;);</span>
+<span class="fc" id="L106">        log.info(&quot;Package uploaded successfully (without installing).&quot;);</span>
       }
     }
     // As of now the force flag is ignored by Composum and it fill upload not matter what (ticket pending: https://github.com/ist-dresden/composum/issues/73)
@@ -110,22 +111,22 @@ public class ComposumPackageInstaller implements VendorPackageInstaller {
     //  log.info(&quot;Package skipped because it was already uploaded.&quot;);
     //}
     else {
-<span class="fc" id="L113">      throw new PackageManagerException(&quot;Package upload failed: &quot; + status);</span>
+<span class="fc" id="L114">      throw new PackageManagerException(&quot;Package upload failed: &quot; + status);</span>
     }
-<span class="fc" id="L115">  }</span>
+<span class="fc" id="L116">  }</span>
 
   @SuppressWarnings(&quot;PMD.GuardLogStatement&quot;)
   private void delay(int seconds) {
-<span class="pc bpc" id="L119" title="1 of 2 branches missed.">    if (seconds &gt; 0) {</span>
-<span class="nc" id="L120">      log.info(&quot;Wait {} seconds after package install...&quot;, seconds);</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">    if (seconds &gt; 0) {</span>
+<span class="nc" id="L121">      log.info(&quot;Wait {} seconds after package install...&quot;, seconds);</span>
       try {
-<span class="nc" id="L122">        Thread.sleep(seconds * 1000L);</span>
+<span class="nc" id="L123">        Thread.sleep(seconds * 1000L);</span>
       }
-<span class="nc" id="L124">      catch (InterruptedException ex) {</span>
-<span class="nc" id="L125">        Thread.currentThread().interrupt();</span>
-<span class="nc" id="L126">      }</span>
+<span class="nc" id="L125">      catch (InterruptedException ex) {</span>
+<span class="nc" id="L126">        Thread.currentThread().interrupt();</span>
+<span class="nc" id="L127">      }</span>
     }
-<span class="fc" id="L128">  }</span>
+<span class="fc" id="L129">  }</span>
 
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

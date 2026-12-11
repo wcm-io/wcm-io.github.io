@@ -23,9 +23,10 @@ import java.io.File;
 
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import io.wcm.tooling.commons.packmgr.PackageManagerException;
 import io.wcm.tooling.commons.packmgr.PackageManagerHelper;
@@ -34,66 +35,66 @@ import io.wcm.tooling.commons.packmgr.download.VendorPackageDownloader;
 /**
  * Vendor Downloader for AEM's CRX Package Manager
  */
-<span class="fc" id="L37">public class ComposumPackageDownloader implements VendorPackageDownloader {</span>
+<span class="fc" id="L38">public class ComposumPackageDownloader implements VendorPackageDownloader {</span>
 
-<span class="fc" id="L39">  private static final Logger log = LoggerFactory.getLogger(ComposumPackageDownloader.class);</span>
+<span class="fc" id="L40">  private static final Logger log = LoggerFactory.getLogger(ComposumPackageDownloader.class);</span>
 
   @Override
   public String uploadPackageDefinition(String packageManagerUrl, File file, PackageManagerHelper pkgmgr) {
     // prepare post method
-<span class="fc" id="L44">    String url = packageManagerUrl;</span>
-<span class="fc" id="L45">    int index = url.indexOf(&quot;/bin/cpm/&quot;);</span>
-<span class="fc" id="L46">    String baseUrl = url.substring(0, index) + &quot;/bin/cpm/package.&quot;;</span>
-<span class="fc" id="L47">    String uploadUrl = baseUrl + &quot;upload.json&quot;;</span>
-<span class="fc" id="L48">    HttpPost post = new HttpPost(uploadUrl);</span>
-<span class="fc" id="L49">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
-<span class="fc" id="L50">      .addBinaryBody(&quot;file&quot;, file)</span>
-<span class="fc" id="L51">      .addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
-<span class="fc" id="L52">    post.setEntity(entityBuilder.build());</span>
+<span class="fc" id="L45">    String url = packageManagerUrl;</span>
+<span class="fc" id="L46">    int index = url.indexOf(&quot;/bin/cpm/&quot;);</span>
+<span class="fc" id="L47">    String baseUrl = url.substring(0, index) + &quot;/bin/cpm/package.&quot;;</span>
+<span class="fc" id="L48">    String uploadUrl = baseUrl + &quot;upload.json&quot;;</span>
+<span class="fc" id="L49">    HttpPost post = new HttpPost(uploadUrl);</span>
+<span class="fc" id="L50">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create()</span>
+<span class="fc" id="L51">      .addBinaryBody(&quot;file&quot;, file)</span>
+<span class="fc" id="L52">      .addTextBody(&quot;force&quot;, &quot;true&quot;);</span>
+<span class="fc" id="L53">    post.setEntity(entityBuilder.build());</span>
     // execute post
-<span class="fc" id="L54">    JSONObject jsonResponse = pkgmgr.executePackageManagerMethodJson(pkgmgr.getHttpClient(), pkgmgr.getPackageManagerHttpClientContext(), post);</span>
+<span class="fc" id="L55">    JsonNode jsonResponse = pkgmgr.executePackageManagerMethodJson(pkgmgr.getHttpClient(), pkgmgr.getPackageManagerHttpClientContext(), post);</span>
 
-<span class="fc" id="L56">    String status = jsonResponse.optString(&quot;status&quot;, &quot;not-found&quot;);</span>
-<span class="fc" id="L57">    boolean success = &quot;successful&quot;.equals(status);</span>
-<span class="fc" id="L58">    String packagePath = jsonResponse.optString(&quot;path&quot;, null);</span>
-<span class="fc bfc" id="L59" title="All 2 branches covered.">    if (!success) {</span>
-<span class="fc" id="L60">      throw new PackageManagerException(&quot;Package path detection failed: &quot; + success);</span>
+<span class="fc" id="L57">    String status = jsonResponse.path(&quot;status&quot;).asText(&quot;not-found&quot;);</span>
+<span class="fc" id="L58">    boolean success = &quot;successful&quot;.equals(status);</span>
+<span class="fc" id="L59">    String packagePath = jsonResponse.path(&quot;path&quot;).asText(null);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">    if (!success) {</span>
+<span class="fc" id="L61">      throw new PackageManagerException(&quot;Package path detection failed: &quot; + success);</span>
     }
-<span class="fc" id="L62">    return packagePath;</span>
+<span class="fc" id="L63">    return packagePath;</span>
   }
 
 
   @Override
   public HttpPost createRebuildMethod(String packagePath, String packageManagerUrl) {
-<span class="nc" id="L68">    HttpPost buildMethod = new HttpPost(packageManagerUrl + &quot;core/jobcontrol.job.json&quot;);</span>
-<span class="nc" id="L69">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create();</span>
-<span class="nc" id="L70">    entityBuilder.addTextBody(&quot;event.job.topic&quot;, &quot;com/composum/sling/core/pckgmgr/PackageJobExecutor&quot;);</span>
-<span class="nc" id="L71">    entityBuilder.addTextBody(&quot;reference&quot;, packagePath);</span>
-<span class="nc" id="L72">    entityBuilder.addTextBody(&quot;_charset_&quot;, &quot;UTF-8&quot;);</span>
-<span class="nc" id="L73">    entityBuilder.addTextBody(&quot;operation&quot;, &quot;assemble&quot;);</span>
-<span class="nc" id="L74">    entityBuilder.addTextBody(&quot;event.job.topic&quot;, packagePath);</span>
-<span class="nc" id="L75">    buildMethod.setEntity(entityBuilder.build());</span>
-<span class="nc" id="L76">    return buildMethod;</span>
+<span class="nc" id="L69">    HttpPost buildMethod = new HttpPost(packageManagerUrl + &quot;core/jobcontrol.job.json&quot;);</span>
+<span class="nc" id="L70">    MultipartEntityBuilder entityBuilder = MultipartEntityBuilder.create();</span>
+<span class="nc" id="L71">    entityBuilder.addTextBody(&quot;event.job.topic&quot;, &quot;com/composum/sling/core/pckgmgr/PackageJobExecutor&quot;);</span>
+<span class="nc" id="L72">    entityBuilder.addTextBody(&quot;reference&quot;, packagePath);</span>
+<span class="nc" id="L73">    entityBuilder.addTextBody(&quot;_charset_&quot;, &quot;UTF-8&quot;);</span>
+<span class="nc" id="L74">    entityBuilder.addTextBody(&quot;operation&quot;, &quot;assemble&quot;);</span>
+<span class="nc" id="L75">    entityBuilder.addTextBody(&quot;event.job.topic&quot;, packagePath);</span>
+<span class="nc" id="L76">    buildMethod.setEntity(entityBuilder.build());</span>
+<span class="nc" id="L77">    return buildMethod;</span>
   }
 
   @Override
   public String createDownloadZipBaseUrl(String packageManagerUrl) {
-<span class="nc" id="L81">    delay(3); // needed when PackageDefinition was upload</span>
-<span class="nc" id="L82">    return packageManagerUrl + &quot;package.download.zip&quot;;</span>
+<span class="nc" id="L82">    delay(3); // needed when PackageDefinition was upload</span>
+<span class="nc" id="L83">    return packageManagerUrl + &quot;package.download.zip&quot;;</span>
   }
 
   @SuppressWarnings(&quot;PMD.GuardLogStatement&quot;)
   private void delay(int seconds) {
-<span class="nc bnc" id="L87" title="All 2 branches missed.">    if (seconds &gt; 0) {</span>
-<span class="nc" id="L88">      log.info(&quot;Wait {} seconds after rebuilding package...&quot;, seconds);</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">    if (seconds &gt; 0) {</span>
+<span class="nc" id="L89">      log.info(&quot;Wait {} seconds after rebuilding package...&quot;, seconds);</span>
       try {
-<span class="nc" id="L90">        Thread.sleep(seconds * 1000L);</span>
+<span class="nc" id="L91">        Thread.sleep(seconds * 1000L);</span>
       }
-<span class="nc" id="L92">      catch (InterruptedException ex) {</span>
-<span class="nc" id="L93">        Thread.currentThread().interrupt();</span>
-<span class="nc" id="L94">      }</span>
+<span class="nc" id="L93">      catch (InterruptedException ex) {</span>
+<span class="nc" id="L94">        Thread.currentThread().interrupt();</span>
+<span class="nc" id="L95">      }</span>
     }
-<span class="nc" id="L96">  }</span>
+<span class="nc" id="L97">  }</span>
 
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
